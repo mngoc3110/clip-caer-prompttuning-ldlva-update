@@ -3,7 +3,7 @@ set -e
 
 python main.py \
   --mode train \
-  --exper-name m2max_prompttuning_vitb32_wrs_effbs8 \
+  --exper-name m2max_prompttuning_vitb32_wrs_effbs8_test=valid \
   --gpu mps \
   --epochs 50 \
   --batch-size 8 \
@@ -26,10 +26,10 @@ python main.py \
   --seed 42 \
   --print-freq 10 \
   \
-  --root-dir /kaggle/input/raer-video-emotion-dataset/ \
-  --train-annotation /kaggle/input/raer-annot/annotation/train_80.txt \
-  --val-annotation /kaggle/input/raer-annot/annotation/val_20.txt \
-  --test-annotation /kaggle/input/raer-annot/annotation/test.txt \
+  --root-dir ./ \
+  --train-annotation ./RAER/annotation/train.txt \
+  --val-annotation ./RAER/annotation/test.txt \
+  --test-annotation ./RAER/annotation/test.txt \
   --data-percentage 1.0 \
   \
   --clip-path ViT-B/32 \
@@ -56,6 +56,6 @@ python main.py \
   --logit-adjust False \
   --logit-adjust-tau 0.8 \
   \
-  --use-weighted-sampler True \
+  --use-weighted-sampler False \
   --max-class-weight 5 \
   --use-class-weights False

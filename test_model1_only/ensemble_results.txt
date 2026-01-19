@@ -1,0 +1,27 @@
+Ensemble Strategy: mean
+Use TTA: False
+Checkpoints:
+  - outputs/final_model1_seed42-[01-14]-[04:08]/model_best.pth
+
+WAR: 63.258%
+UAR: 54.960%
+
+Confusion Matrix:
+[[232  17  14  15  67]
+ [  8  20   0   0   4]
+ [  3   0   2   1   1]
+ [  8   0   2  25   4]
+ [ 36   6   1   7  55]]
+
+Classification Report:
+              precision    recall  f1-score   support
+
+  Neutrality       0.81      0.67      0.73       345
+   Enjoyment       0.47      0.62      0.53        32
+   Confusion       0.11      0.29      0.15         7
+     Fatigue       0.52      0.64      0.57        39
+Distraction.       0.42      0.52      0.47       105
+
+    accuracy                           0.63       528
+   macro avg       0.46      0.55      0.49       528
+weighted avg       0.68      0.63      0.65       528

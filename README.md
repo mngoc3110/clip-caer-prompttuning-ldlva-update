@@ -61,3 +61,59 @@ If you find our paper useful in your research, please consider citing:
 
 ## Acknowledgment
 Our codes are mainly based on [DFER-CLIP](https://github.com/zengqunzhao/DFER-CLIP/tree/main). Many thanks to the authors!
+
+## Lịch sử thử nghiệm (Experiment History)
+
+Phần này ghi lại cấu hình và kết quả của các lần chạy thử nghiệm khác nhau.
+
+### Thử nghiệm V1: Huấn luyện Baseline (Từ `train.sh`)
+
+Đây là lần chạy ban đầu để đánh giá hiệu suất của mã nguồn gốc.
+
+**Cấu hình chính:**
+*   `exper-name`: `m2max_prompttuning_vitb32_wrs_effbs8`
+*   `lr`: `3e-4`
+*   `lr-image-encoder`: `1e-6`
+*   `lr-prompt-learner`: `1e-3`
+*   `use_weighted_sampler`: `True`
+*   `semantic_smoothing`: `True`
+*   `logit_adjust`: `False` (Không được kích hoạt)
+*   `use_class_weights`: `False` (Không được kích hoạt)
+
+**Thiết lập Huấn luyện & Đánh giá:**
+*   Dữ liệu huấn luyện: `RAER/annotation/train_80.txt`
+*   **Lưu ý quan trọng:** Do một lỗi trong `utils/builders.py`, quá trình xác thực trong khi huấn luyện (validation) đã sử dụng **tập test** (`RAER/annotation/test.txt`) thay vì tập validation (`RAER/annotation/val_20.txt`).
+
+**Kết quả:**
+*   Dựa trên phân tích tệp log `outputs/m2max_prompttuning_vitb32_wrs_effbs8-[01-13]-[18:53]/log.txt`:
+*   **Valid UAR (Unweighted Average Recall) cao nhất đạt được: 59.64%** tại epoch 21.
+
+**Phân tích & Vấn đề phát hiện:**
+1.  **Rò rỉ dữ liệu (Data Leakage):** Việc xác thực trên tập test khiến chỉ số UAR không phản ánh đúng hiệu suất trên dữ liệu chưa từng thấy.
+2.  **Bỏ qua các tính năng quan trọng:** Các tham số `--logit-adjust` và `--use-class-weights` không có hiệu lực do lỗi triển khai trong mã nguồn gốc.
+3.  **Overfitting:** Có sự chênh lệch lớn giữa `Train UAR` (~80%) và `Valid UAR` (~59%), cho thấy mô hình học vẹt trên tập huấn luyện.
+
+---
+
+### Thử nghiệm V2: Huấn luyện Cải tiến (Từ `train_improved.sh`)
+
+Lần chạy này nhằm mục đích sửa các lỗi đã phát hiện và áp dụng đúng các kỹ thuật xử lý mất cân bằng dữ liệu.
+
+**Các thay đổi trong cấu hình và mã nguồn:**
+*   **Sửa lỗi mã nguồn:**
+    *   `utils/loss.py`: Đã sửa lỗi để tham số `--use-class-weights` hoạt động đúng.
+    *   `main.py` & `utils/loss.py`: Đã triển khai đầy đủ logic cho `--logit-adjust`.
+    *   `utils/builders.py`: **Cần sửa lỗi** để sử dụng đúng tập validation (`val_20.txt`) cho việc xác thực.
+*   **Cấu hình chính (`train_improved.sh`):**
+    *   `exper-name`: `m2max_la_cw_test`
+    *   `logit_adjust`: `True` (Đã kích hoạt)
+    *   `use_class_weights`: `True` (Đã kích hoạt)
+    *   `max_class_weight`: `10` (Tăng từ 5)
+    *   `mi-warmup` & `dc-warmup`: `12` (Áp dụng regularization muộn hơn)
+
+**Mục tiêu:**
+*   Cải thiện đáng kể chỉ số `Valid UAR` bằng cách xử lý hiệu quả sự mất cân bằng lớp và overfitting.
+*   Đảm bảo quy trình xác thực được thực hiện đúng trên tập validation.
+
+**Kết quả:**
+*   *Chưa có kết quả.*

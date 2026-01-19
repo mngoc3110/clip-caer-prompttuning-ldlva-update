@@ -1,0 +1,84 @@
+# How to Run the Improvement Solutions
+
+Here's how to execute the three proposed solutions:
+
+---
+
+## 1. Solution 1: Class-Aware Ensemble (Hybrid)
+
+This script combines predictions from a "Baseline" model (strong on Neutrality) and an "Improved" model (strong on minority classes/UAR) by applying class-specific mixing weights.
+
+**Command:**
+```bash
+python advanced_ensemble.py \
+  --baseline outputs/YOUR_BASELINE_MODEL_PATH/model_best.pth \
+  --improved outputs/YOUR_IMPROVED_MODEL_PATH/model_best.pth \
+  --mix-weights 0.7 0.0 0.0 0.0 0.0 0.0 0.0 \
+  --test-annotation RAER/annotation/test.txt \
+  --gpu mps # Or cuda:0, cpu
+```
+
+**Explanation of `--mix-weights`:**
+This is a list of floating-point numbers, one for each class, representing the importance of the *Baseline model's* prediction for that specific class.
+- `0.7`: For class 0 (Neutrality), the final probability will be 70% from the Baseline model and 30% from the Improved model.
+- `0.0`: For other classes (e.g., Anger, Disgust, Fear, Happy, Sad, Surprise), the final probability will be 0% from the Baseline model and 100% from the Improved model. This means we fully trust the Improved model for these minority classes.
+
+**Before Running:**
+- Replace `outputs/YOUR_BASELINE_MODEL_PATH/model_best.pth` with the actual path to your best-performing baseline model checkpoint.
+- Replace `outputs/YOUR_IMPROVED_MODEL_PATH/model_best.pth` with the actual path to your best-performing improved model checkpoint.
+- Adjust `--mix-weights` as needed based on your class order and desired balance.
+
+---
+
+## 2. Solution 3: Confidence Threshold Calibration (Logit Adjustment)
+
+This script post-processes the logits of a single model by adding a learnable bias vector to each class's logit score. It iteratively finds the optimal bias to maximize UAR on the provided annotation file (e.g., validation set).
+
+**Command:**
+```bash
+python calibrate_logits.py \
+  --checkpoint outputs/YOUR_IMPROVED_MODEL_PATH/model_best.pth \
+  --test-annotation RAER/annotation/test.txt \
+  --gpu mps # Or cuda:0, cpu
+```
+
+**Before Running:**
+- Replace `outputs/YOUR_IMPROVED_MODEL_PATH/model_best.pth` with the actual path to your improved model checkpoint.
+- The `--test-annotation` should ideally point to your **validation set** annotation file for proper calibration.
+
+---
+
+## 3. Solution 2: Two-Stage Fine-Tuning with Knowledge Distillation
+
+This solution involves further fine-tuning your "Improved Model" (acting as the student) while using itself (or a copy of itself) as a "Teacher" to retain knowledge about minority classes. This helps to recover performance on the majority class (Neutrality) without forgetting the improvements on emotion classes.
+
+**Command:**
+```bash
+python train_distill.py \
+  --teacher-checkpoint outputs/YOUR_IMPROVED_MODEL_PATH/model_best.pth \
+  --exper-name "distill_finetune" \
+  --lr 1e-5 \
+  --epochs 10 \
+  --dist-lambda 2.0 \
+  --dist-temp 2.0 \
+  --train-annotation RAER/annotation/train.txt \
+  --val-annotation RAER/annotation/test.txt \
+  --gpu mps # Or cuda:0, cpu
+```
+
+**Explanation of Parameters:**
+- `--teacher-checkpoint`: The path to the improved model checkpoint you want to fine-tune (this model will also act as the teacher for distillation).
+- `--exper-name`: A name for this distillation experiment.
+- `--lr`: A very small learning rate (e.g., `1e-5`) is crucial for fine-tuning to avoid catastrophic forgetting.
+- `--epochs`: The number of epochs for this fine-tuning stage (usually fewer than initial training).
+- `--dist-lambda`: Weight for the Knowledge Distillation (KL Divergence) loss.
+- `--dist-temp`: Temperature for softening the teacher's logits.
+
+**Before Running:**
+- Replace `outputs/YOUR_IMPROVED_MODEL_PATH/model_best.pth` with the actual path to your improved model checkpoint.
+- Ensure `train-annotation` and `val-annotation` point to the correct files for this fine-tuning stage.
+- You might need to adjust `--lr`, `--epochs`, `--dist-lambda`, and `--dist-temp` for optimal results.
+
+---
+
+**Note:** Always replace placeholder paths (`outputs/YOUR_..._PATH/model_best.pth`) with your actual model checkpoint file paths. You can find available checkpoints in the `outputs/` directory.

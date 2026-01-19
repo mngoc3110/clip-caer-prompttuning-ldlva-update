@@ -52,6 +52,7 @@ exp_group.add_argument('--seed', type=int, default=42, help='Random seed for rep
 path_group = parser.add_argument_group('Data & Path', 'Paths to datasets and pretrained models')
 path_group.add_argument('--root-dir', type=str, default='/media/F/FERDataset/AER-DB', help='Root directory of the dataset.')
 path_group.add_argument('--train-annotation', type=str, default='RAER/annotation/train.txt', help='Path to training annotation file, relative to root-dir.')
+path_group.add_argument('--val-annotation', type=str, default='RAER/annotation/test.txt', help='Path to validation annotation file, relative to root-dir.')
 path_group.add_argument('--test-annotation', type=str, default='RAER/test.txt', help='Path to testing annotation file, relative to root-dir.')
 path_group.add_argument('--clip-path', type=str, default='/media/D/zlm/code/single_four/models/ViT-B-32.pt', help='Path to the pretrained CLIP model.')
 path_group.add_argument('--bounding-box-face', type=str, default='/media/F/FERDataset/AER-DB/RAER/bounding_box/face_abs.json')
@@ -99,6 +100,11 @@ loss_group.add_argument('--semantic-smoothing', type=str, default='True', choice
 loss_group.add_argument('--smoothing-temp', type=float, default=0.1, help='Temperature for semantic label distribution (lower = sharper).')
 loss_group.add_argument('--use-amp', type=str, default='True', choices=['True', 'False'], help='Enable or disable Automatic Mixed Precision (AMP).')
 loss_group.add_argument('--gradient-accumulation-steps', type=int, default=1, help='Number of steps to accumulate gradients before updating weights.')
+loss_group.add_argument('--logit-adjust', type=str, default='False', choices=['True', 'False'], help='Enable logit adjustment for long-tailed recognition.')
+loss_group.add_argument('--logit-adjust-tau', type=float, default=1.0, help='Temperature parameter for logit adjustment.')
+loss_group.add_argument('--use-weighted-sampler', type=str, default='False', choices=['True', 'False'], help='Use weighted sampler to handle class imbalance.')
+loss_group.add_argument('--max-class-weight', type=float, default=10.0, help='Maximum class weight to prevent instability.')
+loss_group.add_argument('--use-class-weights', type=str, default='False', choices=['True', 'False'], help='Use class weights in loss function.')
 
 
 
@@ -181,7 +187,8 @@ def run_training(args: argparse.Namespace) -> None:
     print("=> Dataloaders built successfully.")
 
     # Calculate class weights for RAER to improve recall on minority classes
-    if args.dataset == 'RAER':
+    # DISABLED: This was causing NaN loss with high class weights
+    if False and args.dataset == 'RAER':
         print("=> Calculating class weights for RAER to handle imbalance...")
         try:
             # Access the underlying dataset labels

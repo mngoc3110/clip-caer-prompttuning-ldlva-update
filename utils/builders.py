@@ -90,10 +90,11 @@ def get_class_info(args: argparse.Namespace) -> Tuple[list, list]:
 
 
 
-def build_dataloaders(args: argparse.Namespace) -> Tuple[torch.utils.data.DataLoader, torch.utils.data.DataLoader]: 
+def build_dataloaders(args: argparse.Namespace) -> Tuple[torch.utils.data.DataLoader, torch.utils.data.DataLoader, torch.utils.data.DataLoader]:
     train_annotation_file_path = os.path.join(args.root_dir, args.train_annotation)
+    val_annotation_file_path = os.path.join(args.root_dir, args.val_annotation)
     test_annotation_file_path = os.path.join(args.root_dir, args.test_annotation)
-    
+
     # Correctly join root_dir with bounding box paths
     bounding_box_face_path = os.path.join(args.root_dir, args.bounding_box_face)
     bounding_box_body_path = os.path.join(args.root_dir, args.bounding_box_body)
@@ -105,7 +106,15 @@ def build_dataloaders(args: argparse.Namespace) -> Tuple[torch.utils.data.DataLo
         bounding_box_face=bounding_box_face_path,bounding_box_body=bounding_box_body_path,
         root_dir=args.root_dir, data_percentage=args.data_percentage
     )
-    
+
+    print("Loading val data...")
+    val_data, val_collate_fn = test_data_loader(
+        list_file=val_annotation_file_path, num_segments=args.num_segments,
+        duration=args.duration, image_size=args.image_size,
+        bounding_box_face=bounding_box_face_path,bounding_box_body=bounding_box_body_path,
+        root_dir=args.root_dir, data_percentage=args.data_percentage
+    )
+
     print("Loading test data...")
     test_data, test_collate_fn = test_data_loader(
         list_file=test_annotation_file_path, num_segments=args.num_segments,
@@ -121,9 +130,14 @@ def build_dataloaders(args: argparse.Namespace) -> Tuple[torch.utils.data.DataLo
         collate_fn=train_collate_fn
     )
     val_loader = torch.utils.data.DataLoader(
+        val_data, batch_size=args.batch_size, shuffle=False,
+        num_workers=args.workers, pin_memory=True,
+        collate_fn=val_collate_fn
+    )
+    test_loader = torch.utils.data.DataLoader(
         test_data, batch_size=args.batch_size, shuffle=False,
         num_workers=args.workers, pin_memory=True,
         collate_fn=test_collate_fn
     )
-    
-    return train_loader, val_loader
+
+    return train_loader, val_loader, test_loader
