@@ -13,6 +13,18 @@ from models.Text import *
 from utils.utils import *
 
 
+def find_file_recursive(root_dir, filename):
+    """
+    Search for a file recursively in root_dir.
+    Returns the absolute path if found, else None.
+    """
+    search_dir = root_dir if root_dir else "."
+    for dirpath, dirnames, filenames in os.walk(search_dir):
+        if filename in filenames:
+            return os.path.join(dirpath, filename)
+    return None
+
+
 def build_model(args: argparse.Namespace, input_text: list) -> torch.nn.Module:
     print("Loading pretrained CLIP model...")
     # clip.load expects model name (e.g., "ViT-B/16") or a path to a .pt file.
@@ -96,8 +108,29 @@ def build_dataloaders(args: argparse.Namespace) -> Tuple[torch.utils.data.DataLo
     test_annotation_file_path = os.path.join(args.root_dir, args.test_annotation)
 
     # Correctly join root_dir with bounding box paths
+    # Auto-fix: Check if file exists, if not search for it.
+    
+    # Check FACE
     bounding_box_face_path = os.path.join(args.root_dir, args.bounding_box_face)
+    if not os.path.exists(bounding_box_face_path):
+        print(f"Warning: {bounding_box_face_path} not found. Searching for {os.path.basename(args.bounding_box_face)} in {args.root_dir}...")
+        found_path = find_file_recursive(args.root_dir, os.path.basename(args.bounding_box_face))
+        if found_path:
+             print(f"Found face.json at: {found_path}")
+             bounding_box_face_path = found_path
+        else:
+             print(f"Error: Could not find face.json in {args.root_dir}")
+
+    # Check BODY
     bounding_box_body_path = os.path.join(args.root_dir, args.bounding_box_body)
+    if not os.path.exists(bounding_box_body_path):
+        print(f"Warning: {bounding_box_body_path} not found. Searching for {os.path.basename(args.bounding_box_body)} in {args.root_dir}...")
+        found_path = find_file_recursive(args.root_dir, os.path.basename(args.bounding_box_body))
+        if found_path:
+             print(f"Found body.json at: {found_path}")
+             bounding_box_body_path = found_path
+        else:
+             print(f"Error: Could not find body.json in {args.root_dir}")
 
     print("Loading train data...")
     train_data, train_collate_fn = train_data_loader(

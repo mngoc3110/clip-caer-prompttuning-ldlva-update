@@ -38,9 +38,10 @@ class DistillationTrainer(Trainer):
         losses = AverageMeter('Loss', ':.4e')
         kl_losses = AverageMeter('KL', ':.4e')
         war_meter = AverageMeter('WAR', ':6.2f')
+        uar_meter = AverageMeter('UAR', ':6.2f') # Added UAR meter
         progress = ProgressMeter(
             len(loader), 
-            [losses, kl_losses, war_meter], 
+            [losses, kl_losses, war_meter, uar_meter], 
             prefix=prefix, 
             log_txt_path=self.log_txt_path  
         )
@@ -116,10 +117,16 @@ class DistillationTrainer(Trainer):
                 # Metrics
                 preds = logits_student.argmax(dim=1)
                 acc = (preds.eq(target).sum().item() / target.size(0)) * 100.0
+                
+                # Batch UAR (approximate)
+                batch_cm = confusion_matrix(target.cpu().numpy(), preds.cpu().numpy(), labels=list(range(logits_student.size(1))))
+                batch_class_acc = batch_cm.diagonal() / (batch_cm.sum(axis=1) + 1e-6)
+                batch_uar = np.nanmean(batch_class_acc) * 100.0
 
                 losses.update(total_loss.item() * self.accumulation_steps, target.size(0))
                 kl_losses.update(kl_loss.item() if hasattr(kl_loss, 'item') else 0.0, target.size(0))
                 war_meter.update(acc, target.size(0))
+                uar_meter.update(batch_uar, target.size(0))
 
                 all_preds.append(preds.cpu())
                 all_targets.append(target.cpu())
@@ -139,7 +146,9 @@ class DistillationTrainer(Trainer):
         uar = np.nanmean(class_acc) * 100
 
         # Log metrics to file like parent class does
+        summary = f'{prefix} * WAR: {war:.3f} | UAR: {uar:.3f}'
+        print(summary)
         with open(self.log_txt_path, 'a') as f:
-            f.write(f'{prefix} * WAR: {war:.3f} | UAR: {uar:.3f}\n')
+            f.write(summary + '\n')
 
         return war, uar, losses.avg, cm
