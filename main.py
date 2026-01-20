@@ -77,7 +77,7 @@ optim_group.add_argument('--gamma', type=float, default=0.1, help='Factor for le
 
 # --- Model & Input ---
 model_group = parser.add_argument_group('Model & Input', 'Parameters for model architecture and data handling')
-model_group.add_argument('--text-type', default='class_descriptor', choices=['class_names', 'class_names_with_context', 'class_descriptor'], help='Type of text prompts to use.')
+model_group.add_argument('--text-type', default='class_descriptor', choices=['class_names', 'class_names_with_context', 'class_descriptor', 'prompt_ensemble'], help='Type of text prompts to use.')
 model_group.add_argument('--temporal-layers', type=int, default=1, help='Number of layers in the temporal modeling part.')
 model_group.add_argument('--contexts-number', type=int, default=8, help='Number of context vectors in the prompt learner.')
 model_group.add_argument('--class-token-position', type=str, default="end", help='Position of the class token in the prompt.')
@@ -98,6 +98,8 @@ loss_group.add_argument('--dc-ramp', type=int, default=0, help='Epochs to ramp u
 loss_group.add_argument('--label-smoothing', type=float, default=0.0, help='Label smoothing factor.')
 loss_group.add_argument('--semantic-smoothing', type=str, default='True', choices=['True', 'False'], help='Whether to use semantic-guided label smoothing (LDLVA-inspired).')
 loss_group.add_argument('--smoothing-temp', type=float, default=0.1, help='Temperature for semantic label distribution (lower = sharper).')
+loss_group.add_argument('--use-focal-loss', type=str, default='False', choices=['True', 'False'], help='Enable Focal Loss instead of Cross Entropy.')
+loss_group.add_argument('--focal-gamma', type=float, default=2.0, help='Gamma parameter for Focal Loss.')
 loss_group.add_argument('--use-amp', type=str, default='True', choices=['True', 'False'], help='Enable or disable Automatic Mixed Precision (AMP).')
 loss_group.add_argument('--gradient-accumulation-steps', type=int, default=1, help='Number of steps to accumulate gradients before updating weights.')
 loss_group.add_argument('--logit-adjust', type=str, default='False', choices=['True', 'False'], help='Enable logit adjustment for long-tailed recognition.')
@@ -183,7 +185,7 @@ def run_training(args: argparse.Namespace) -> None:
 
     # Load data
     print("=> Building dataloaders...")
-    train_loader, val_loader = build_dataloaders(args)
+    train_loader, val_loader, _ = build_dataloaders(args)
     print("=> Dataloaders built successfully.")
 
     # Calculate class weights for RAER to improve recall on minority classes
@@ -326,7 +328,7 @@ def run_eval(args: argparse.Namespace) -> None:
     model.load_state_dict(ckpt["state_dict"], strict=True)
 
     # Load data
-    _, val_loader = build_dataloaders(args)
+    _, val_loader, _ = build_dataloaders(args) # Expect 3 return values
 
     # Run evaluation
     computer_uar_war(

@@ -27,8 +27,8 @@ python main.py \
   --print-freq 10 \
   \
   --root-dir ./ \
-  --train-annotation ./RAER/annotation/train.txt \
-  --val-annotation ./RAER/annotation/test.txt \
+  --train-annotation ./RAER/annotation/train_80.txt \
+  --val-annotation ./RAER/annotation/val_20.txt \
   --test-annotation ./RAER/annotation/test.txt \
   --data-percentage 1.0 \
   \

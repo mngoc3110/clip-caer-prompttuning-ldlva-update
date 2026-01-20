@@ -21,6 +21,36 @@ def _ramp_weight(epoch: int, warmup: int, ramp: int, max_w: float) -> float:
     t = max(0.0, min(1.0, t))
     return float(max_w) * t
 
+class FocalLoss(nn.Module):
+    def __init__(self, gamma=2.0, alpha=None, size_average=True):
+        super(FocalLoss, self).__init__()
+        self.gamma = gamma
+        self.alpha = alpha
+        if isinstance(alpha, (float, int)): self.alpha = torch.Tensor([alpha, 1-alpha])
+        if isinstance(alpha, list): self.alpha = torch.Tensor(alpha)
+        self.size_average = size_average
+
+    def forward(self, input, target):
+        if input.dim()>2:
+            input = input.view(input.size(0),input.size(1),-1)  # N,C,H,W => N,C,H*W
+            input = input.transpose(1,2)    # N,C,H*W => N,H*W,C
+            input = input.contiguous().view(-1,input.size(2))   # N,H*W,C => N*H*W,C
+        target = target.view(-1,1)
+
+        logpt = F.log_softmax(input, dim=1)
+        logpt = logpt.gather(1,target)
+        logpt = logpt.view(-1)
+        pt = logpt.exp()
+
+        if self.alpha is not None:
+            if self.alpha.type()!=input.data.type():
+                self.alpha = self.alpha.type_as(input.data)
+            at = self.alpha.gather(0,target.data.view(-1))
+            logpt = logpt * at
+
+        loss = -1 * (1-pt)**self.gamma * logpt
+        if self.size_average: return loss.mean()
+        else: return loss.sum()
 
 class CLIPCAERLoss(nn.Module):
     """
@@ -49,6 +79,10 @@ class CLIPCAERLoss(nn.Module):
         self.label_smoothing = float(getattr(args, "label_smoothing", 0.0))
         self.semantic_smoothing = (str(getattr(args, "semantic_smoothing", "False")) == "True")
         self.smoothing_temp = float(getattr(args, "smoothing_temp", 0.1))
+        
+        # Focal Loss (New)
+        self.use_focal_loss = (str(getattr(args, "use_focal_loss", "False")) == "True")
+        self.focal_gamma = float(getattr(args, "focal_gamma", 2.0))
 
         # optional class weights (nếu bạn muốn dùng)
         cw = getattr(args, "class_weights", None)  # list/tuple or None
@@ -56,7 +90,9 @@ class CLIPCAERLoss(nn.Module):
             cw = torch.tensor(cw, dtype=torch.float32)
         self.register_buffer("class_weights", cw if cw is not None else None)
 
-        if self.semantic_smoothing and self.label_smoothing > 0.0:
+        if self.use_focal_loss:
+            self.ce_loss = FocalLoss(gamma=self.focal_gamma, alpha=self.class_weights)
+        elif self.semantic_smoothing and self.label_smoothing > 0.0:
             # If Semantic Smoothing is ON, we use KLDivLoss manually
             self.ce_loss = None 
         else:
@@ -202,7 +238,9 @@ class CLIPCAERLoss(nn.Module):
         targets = self._sanitize_targets(targets)
         
         # --- Cross Entropy / Semantic Smoothing ---
-        if self.ce_loss is not None:
+        if self.use_focal_loss:
+             ce = self.ce_loss(logits, targets)
+        elif self.ce_loss is not None:
             # Standard Path
             ce = self.ce_loss(logits, targets)
         else:

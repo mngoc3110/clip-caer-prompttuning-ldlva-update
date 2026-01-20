@@ -88,6 +88,24 @@ class Trainer:
                     )
                     loss = loss_dict["total"]
                     
+                    # Check for NaN loss
+                    if torch.isnan(loss):
+                        print(f"\n[DEBUG] NaN Loss detected at Epoch {epoch_str}, Batch {i}")
+                        print(f"Logits - Min: {logits.min().item()}, Max: {logits.max().item()}, Mean: {logits.mean().item()}")
+                        if torch.isnan(logits).any():
+                            print("Logits contain NaN!")
+                        
+                        print("Loss Components:")
+                        for k, v in loss_dict.items():
+                            if isinstance(v, torch.Tensor):
+                                print(f"  {k}: {v.item()}")
+                            else:
+                                print(f"  {k}: {v}")
+                        
+                        # Stop training to debug
+                        import sys
+                        sys.exit(1)
+
                     # Normalize loss for gradient accumulation
                     if self.accumulation_steps > 1:
                         loss = loss / self.accumulation_steps

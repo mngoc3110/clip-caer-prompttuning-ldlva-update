@@ -87,6 +87,10 @@ def main():
     parser.add_argument('--temporal-layers', type=int, default=1)
     parser.add_argument('--data-percentage', type=float, default=1.0)
     
+    # Bounding Boxes
+    parser.add_argument('--bounding-box-face', type=str, default='RAER/bounding_box/face.json')
+    parser.add_argument('--bounding-box-body', type=str, default='RAER/bounding_box/body.json')
+
     # Device
     parser.add_argument('--gpu', type=str, default='0', help='GPU id or "mps" or "cpu"')
 

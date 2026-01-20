@@ -95,6 +95,8 @@ def get_class_info(args: argparse.Namespace) -> Tuple[list, list]:
         input_text = class_names_with_context
     elif args.text_type == "class_descriptor":
         input_text = class_descriptor
+    elif args.text_type == "prompt_ensemble":
+        input_text = class_descriptor # Map to class_descriptor for compatibility
     else:
         raise ValueError(f"Unknown text_type: {args.text_type}")
 
